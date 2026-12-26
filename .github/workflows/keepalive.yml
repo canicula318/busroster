@@ -1,10 +1,12 @@
 name: Keep Supabase awake
 
-# Free Supabase projects pause after a week without activity (e.g. school breaks).
-# This pings the database every 3 days. It reads no data.
+# Free Supabase projects pause when they get too little database activity in a week
+# (e.g. winter break). Supabase says "a few user requests to the database each day"
+# is typically enough, so this runs twice a day and the ping writes a heartbeat row
+# (a real database write, not just "select 1"). It touches no family data.
 on:
   schedule:
-    - cron: '17 14 */3 * *'
+    - cron: '17 2,14 * * *'
   workflow_dispatch:
 
 jobs:
@@ -13,8 +15,13 @@ jobs:
     steps:
       - name: Ping Supabase
         run: |
-          curl -fsS -X POST \
-            "https://gktonohflltwwbjcanxl.supabase.co/rest/v1/rpc/ping" \
-            -H "apikey: sb_publishable_t84cuaGIbOlCvs6F6-OY7g_kC0ziRsz" \
-            -H "Content-Type: application/json" \
-            -d '{}'
+          for i in 1 2 3; do
+            if curl -fsS -X POST \
+              "https://gktonohflltwwbjcanxl.supabase.co/rest/v1/rpc/ping" \
+              -H "apikey: sb_publishable_t84cuaGIbOlCvs6F6-OY7g_kC0ziRsz" \
+              -H "Content-Type: application/json" \
+              -d '{}'; then echo; echo "ok"; exit 0; fi
+            echo "retry $i"; sleep 20
+          done
+          echo "::error::Supabase did not answer. The project may be paused — restore it from the Supabase dashboard."
+          exit 1

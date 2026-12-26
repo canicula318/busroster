@@ -47,4 +47,4 @@ Pushing to `main` deploys automatically. The Supabase URL and publishable key in
 
 ## Keep-alive
 
-`.github/workflows/keepalive.yml` pings Supabase every 3 days so the free project doesn't pause during school breaks. GitHub disables scheduled workflows in repos with no activity for 60 days; if that happens, re-enable it under the Actions tab.
+`.github/workflows/keepalive.yml` calls the `ping` database function twice a day. Each ping writes a heartbeat row, so the free Supabase project sees daily database activity and doesn't pause during school breaks. If the project is ever paused, restore it from the Supabase dashboard. GitHub disables scheduled workflows in public repos after 60 days without repository activity; if that happens, re-enable it under the Actions tab.
