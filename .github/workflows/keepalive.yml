@@ -8,6 +8,14 @@ on:
   schedule:
     - cron: '17 2,14 * * *'
   workflow_dispatch:
+    inputs:
+      force_commit:
+        description: Write the keep-alive commit now (for testing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   ping:
@@ -25,3 +33,24 @@ jobs:
           done
           echo "::error::Supabase did not answer. The project may be paused — restore it from the Supabase dashboard."
           exit 1
+
+  # GitHub turns off scheduled workflows after 60 days without repository activity.
+  # If nothing has been committed for 30 days, commit a timestamp so that never happens.
+  # (Commits made with the built-in token do not trigger a redeploy.)
+  keep-schedule-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit a timestamp if the repository has been quiet for 30 days
+        env:
+          FORCE: ${{ inputs.force_commit }}
+        run: |
+          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "Last commit: $age days ago"
+          if [ "$age" -lt 30 ] && [ "$FORCE" != "true" ]; then exit 0; fi
+          date -u +%Y-%m-%dT%H:%M:%SZ > .github/last-keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/last-keepalive
+          git commit -m "Keep scheduled workflows active"
+          git push
